@@ -1,0 +1,20 @@
+<!DOCTYPE html>
+<html lang="pl">
+<head>
+  <meta charset="UTF-8">
+  <title>Wykres Assetów</title>
+  <script src="https://cdn.jsdelivr.net/npm/chart.js"></script>
+</head>
+<body>
+  <h2>Wybierz asset:</h2>
+  <select id="asset-select"></select>
+  <canvas id="mainChart" width="1000" height="500"></canvas>
+
+  <script src="{{ url_for('static', filename='script.js') }}"></script>
+  
+  
+
+    <h1>To jest podstrona: Dashboard</h1>
+  <p><a href="{{ url_for('index') }}">← Wróć do strony głównej</a></p>
+</body>
+</html>

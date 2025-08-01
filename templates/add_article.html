@@ -1,0 +1,52 @@
+<!DOCTYPE html>
+<html lang="pl">
+<head>
+    <meta charset="UTF-8">
+    <title>Dodaj artykuł</title>
+</head>
+<body>
+    <h1>Dodaj artykuł</h1>
+    <form method="POST" enctype="multipart/form-data">
+        <label>Tytuł:<br>
+            <input type="text" name="title" required>
+        </label><br><br>
+
+        <label>Źródło:<br>
+            <input type="text" name="source" required>
+        </label><br><br>
+
+        <label>Istotny:<br>
+            <select name="relevance">
+                <option value="1">Tak</option>
+                <option value="0">Nie</option>
+            </select>
+        </label><br><br>
+
+        <label>Zasób:<br>
+            <select name="asset_id">
+                <option value="">-- brak --</option>
+                {% for asset in assets %}
+                    <option value="{{ asset[0] }}">{{ asset[1] }}</option>
+                {% endfor %}
+            </select>
+        </label><br><br>
+		
+		<label>Sentyment:<br>
+			<select name="sentiment">
+				<option value="">-- brak --</option>
+				{% for i in range(0, 11) %}
+					<option value="{{ i }}">{{ i }}</option>
+				{% endfor %}
+			</select>
+		</label><br><br>
+		
+		<label>Plik:<br>
+		 <input type="file" name="image">
+		</label><br><br>
+
+        <button type="submit">Zapisz</button>
+    </form>
+
+    <p><a href="{{ url_for('index') }}">⬅ Powrót</a></p>
+</body>
+</html>

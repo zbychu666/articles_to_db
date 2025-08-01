@@ -1,0 +1,16 @@
+<!DOCTYPE html>
+<html lang="pl">
+<head>
+    <meta charset="UTF-8">
+    <title>Edytuj notatkę</title>
+</head>
+<body>
+
+<form action="{{ url_for('update_note') }}" method="post">
+    <input type="hidden" name="id" value="{{ note[0] }}">
+    Notatka:<br><textarea name="text" rows="4" cols="50" required>{{note[2]}}</textarea><br><br>
+    <button type="submit">Zapisz zmiany</button>
+</form>
+
+</body>
+</html>

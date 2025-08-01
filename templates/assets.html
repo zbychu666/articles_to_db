@@ -1,0 +1,55 @@
+<!DOCTYPE html>
+<html lang="pl">
+<head>
+    <meta charset="UTF-8">
+    <title>Zarządzanie zasobami</title>
+    <style>
+        table { border-collapse: collapse; width: 50%; margin-bottom: 2em; }
+        th, td { border: 1px solid #ccc; padding: 8px; }
+        form { display: inline; }
+    </style>
+</head>
+<body>
+    <h1>Zarządzanie zasobami (assets)</h1>
+
+    <h2>Dodaj nowy zasób</h2>
+    <form method="post">
+        <input type="hidden" name="action" value="add">
+        <input type="text" name="name" placeholder="Nazwa zasobu" required>
+        <input type="text" name="symbol" placeholder="Symbol" required>
+        <button type="submit">Dodaj</button>
+    </form>
+
+    <h2>Istniejące zasoby</h2>
+    <table>
+        <tr>
+            <th>ID</th>
+            <th>Nazwa</th>
+            <th>Akcje</th>
+        </tr>
+        {% for asset in assets %}
+        <tr>
+            <td>{{ asset[0] }}</td>
+            <td>
+                <form method="post" style="display: flex; gap: 5px;">
+                    <input type="hidden" name="action" value="update">
+                    <input type="hidden" name="asset_id" value="{{ asset[0] }}">
+                    <input type="text" name="name" value="{{ asset[1] }}" required>
+                    <input type="text" name="symbol" value="{{ asset[2] }}" required>
+                    <button type="submit">Zapisz</button>
+                </form>
+            </td>
+            <td>
+                <form method="post" onsubmit="return confirm('Na pewno usunąć?');">
+                    <input type="hidden" name="action" value="delete">
+                    <input type="hidden" name="asset_id" value="{{ asset[0] }}">
+                    <button type="submit">Usuń</button>
+                </form>
+            </td>
+        </tr>
+        {% endfor %}
+    </table>
+
+    <p><a href="/">← Powrót</a></p>
+</body>
+</html>

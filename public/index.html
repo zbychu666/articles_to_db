@@ -1,0 +1,304 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>MarketWatch Chart</title>
+  <style>
+    body, html {
+      margin: 0;
+      padding: 0;
+      height: 100%;
+      font-family: sans-serif;
+    }
+    #chart-container {
+      width: 100vw;
+      height: 100vh;
+      position: relative;
+      display: flex;
+      flex-direction: column;
+    }
+    .floating-tooltip {
+      position: absolute;
+      background-color: white;
+      border: 1px solid #ccc;
+      padding: 10px;
+      max-height: 200px;
+      overflow-y: auto;
+      width: 300px;
+      display: none;
+      box-shadow: 0 0 10px rgba(0, 0, 0, 0.2);
+      z-index: 1000;
+      cursor: move;
+    }
+    .article-label {
+      position: absolute;
+      font-size: 12px;
+      background-color: rgba(255, 255, 255, 0.9);
+      padding: 2px 6px;
+      border: 1px solid #ccc;
+      border-radius: 3px;
+      pointer-events: auto;
+      cursor: move;
+      z-index: 999;
+    }
+    #asset-select {
+      position: absolute;
+      top: 10px;
+      left: 10px;
+      z-index: 10;
+    }
+    #sentiment-counts {
+      position: absolute;
+      top: 10px;
+      right: 10px;
+      background: rgba(255, 255, 255, 0.8);
+      padding: 6px 12px;
+      border-radius: 4px;
+      font-size: 14px;
+      z-index: 10;
+    }
+    details summary {
+      cursor: pointer;
+      font-weight: bold;
+    }
+    #chart {
+      flex: 4;
+    }
+    #cot-chart {
+      flex: 1;
+      pointer-events: none;
+		height:100px;
+    }
+  </style>
+</head>
+<body>
+  <div id="chart-container">
+    <select id="asset-select"></select>
+    <div id="sentiment-counts"></div>
+    <canvas id="chart"></canvas>
+    <canvas id="cot-chart"></canvas>
+  </div>
+
+  <script src="https://cdn.jsdelivr.net/npm/chart.js"></script>
+  <script>
+    const chartCanvas = document.getElementById('chart');
+    const cotCanvas = document.getElementById('cot-chart');
+    const chartContainer = document.getElementById('chart-container');
+    const assetSelect = document.getElementById('asset-select');
+    const sentimentCounts = document.getElementById('sentiment-counts');
+    let chart, cotChart;
+    let articlesMap = {};
+    let sentimentMap = {};
+    let floatingTooltip;
+    let articleLabels = [];
+
+    function makeDraggable(el) {
+      el.addEventListener('mousedown', function (e) {
+        let shiftX = e.clientX - el.getBoundingClientRect().left;
+        let shiftY = e.clientY - el.getBoundingClientRect().top;
+
+        function moveAt(pageX, pageY) {
+          el.style.left = pageX - shiftX + 'px';
+          el.style.top = pageY - shiftY + 'px';
+        }
+
+        function onMouseMove(e) {
+          moveAt(e.pageX, e.pageY);
+        }
+
+        document.addEventListener('mousemove', onMouseMove);
+        el.onmouseup = function () {
+          document.removeEventListener('mousemove', onMouseMove);
+          el.onmouseup = null;
+        };
+      });
+
+      el.ondragstart = () => false;
+    }
+
+    function clearArticleLabels() {
+      articleLabels.forEach(label => label.remove());
+      articleLabels = [];
+    }
+
+    async function fetchAssets() {
+      const res = await fetch('/api/assets');
+      const assets = await res.json();
+      assets.forEach(asset => {
+        const option = document.createElement('option');
+        option.value = asset.id;
+        option.textContent = asset.name;
+        assetSelect.appendChild(option);
+      });
+      if (assets.length) loadData(assets[0].id);
+    }
+
+    async function loadData(assetId) {
+      if (floatingTooltip) floatingTooltip.remove();
+      clearArticleLabels();
+
+      const pricesRes = await fetch(`/api/prices/${assetId}`);
+      const articlesRes = await fetch(`/api/articles/by-asset/${assetId}`);
+      const cotRes = await fetch(`/api/cot_reports/${assetId}`);
+
+      const prices = await pricesRes.json();
+      const articles = await articlesRes.json();
+      const cotReports = await cotRes.json();
+
+      articlesMap = {};
+      sentimentMap = {};
+
+      let positiveCount = 0;
+      let negativeCount = 0;
+
+      articles.forEach(article => {
+        if (article.relevance_score === 1) {
+          if (!articlesMap[article.scraped_at]) articlesMap[article.scraped_at] = [];
+          articlesMap[article.scraped_at].push(article);
+
+          const sentiment = article.sentiment !== null ? parseFloat(article.sentiment) : null;
+          if (!sentimentMap[article.scraped_at] || sentiment < sentimentMap[article.scraped_at]) {
+            sentimentMap[article.scraped_at] = sentiment;
+          }
+
+          if (sentiment !== null) {
+            sentiment > 5 ? positiveCount++ : negativeCount++;
+          }
+        }
+      });
+
+      sentimentCounts.textContent = `Positive articles: ${positiveCount} / Negative articles: ${negativeCount}`;
+
+      const labels = prices.map(p => p.date);
+      const highData = prices.map(p => p.high);
+      const pointStyles = prices.map(p => articlesMap[p.date] ? 'rectRounded' : 'circle');
+      const pointRadius = prices.map(p => articlesMap[p.date] ? 6 : 3);
+      const pointBackgroundColor = prices.map(p => {
+        const sentiment = sentimentMap[p.date];
+        if (sentiment === null || sentiment === undefined) return 'black';
+        if (sentiment <= 5) return 'red';
+        return 'green';
+      });
+
+      if (chart) chart.destroy();
+
+      chart = new Chart(chartCanvas, {
+        type: 'line',
+        data: {
+          labels,
+          datasets: [
+            {
+              label: 'High',
+              data: highData,
+              borderColor: 'green',
+              tension: 0.3,
+              pointStyle: pointStyles,
+              pointRadius,
+              pointBackgroundColor,
+            }
+          ]
+        },
+        options: {
+          responsive: true,
+          plugins: {
+            tooltip: {
+              enabled: true,
+              external: function(context) {
+                const index = context.tooltip.dataPoints?.[0]?.dataIndex;
+                const date = labels[index];
+                if (!articlesMap[date]) return;
+
+                if (floatingTooltip) floatingTooltip.remove();
+
+                floatingTooltip = document.createElement('div');
+                floatingTooltip.className = 'floating-tooltip';
+                floatingTooltip.style.display = 'block';
+                floatingTooltip.style.left = context.tooltip.caretX + 20 + 'px';
+                floatingTooltip.style.top = context.tooltip.caretY + 20 + 'px';
+                floatingTooltip.innerHTML = '<details open><summary>' + date + '</summary>' +
+                  articlesMap[date].map(a => `<div>${a.title}</div>`).join('') + '</details>';
+
+                chartContainer.appendChild(floatingTooltip);
+                makeDraggable(floatingTooltip);
+              }
+            }
+          },
+          animation: {
+            onComplete: () => {
+              clearArticleLabels();
+              prices.forEach((p, i) => {
+                const sentiment = sentimentMap[p.date];
+                const relatedArticles = articlesMap[p.date];
+                if (relatedArticles && relatedArticles.length > 1) {
+                  const positive = relatedArticles.filter(a => a.sentiment > 5);
+                  const negative = relatedArticles.filter(a => a.sentiment <= 5);
+
+                }
+              });
+            }
+          }
+        }
+      });
+
+      // Render COT chart
+      const cotLabels = labels;
+
+	  // Match COT data to the same labels
+      const nonCommercials = labels.map(date => {
+        const row = cotReports.find(d => d.date === date);
+        return row ? row.noncomm_long : null;
+      });
+
+      const commercials = labels.map(date => {
+        const row = cotReports.find(d => d.date === date);
+        return row ? row.comm_long : null;
+      });
+
+
+		console.log(commercials);
+
+      if (cotChart) cotChart.destroy();
+      cotChart = new Chart(cotCanvas, {
+		  type: 'line',
+		  data: {
+			labels,
+			datasets: [
+			  {
+				label: 'NonCommercials',
+				data: nonCommercials,
+				borderColor: 'green',
+				backgroundColor: 'rgba(0,128,0,0.1)',
+				tension: 0.3,
+				spanGaps: true
+			  },
+			  {
+				label: 'Commercials',
+				data: commercials,
+				borderColor: 'red',
+				backgroundColor: 'rgba(255,0,0,0.1)',
+				tension: 0.3,
+				spanGaps: true
+			  }
+			]
+		  },
+		  options: {
+			responsive: true,
+			plugins: {
+			  title: {
+				display: true,
+				text: 'COT Report: Net Positions'
+			  }
+			}
+		  }
+		});
+    }
+
+    assetSelect.addEventListener('change', (e) => {
+      loadData(e.target.value);
+    });
+
+    fetchAssets();
+  </script>
+</body>
+</html>

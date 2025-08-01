@@ -1,0 +1,184 @@
+<!DOCTYPE html>
+<html>
+<head>
+    <meta charset="utf-8">
+    <title>Przeglądarka Artykułów</title>
+    <style>
+        body { font-family: Arial, sans-serif; margin: 2em; }
+        .article { margin-bottom: 1em; border-bottom: 1px solid #ccc; padding-bottom: 1em; }
+        .pagination { margin-top: 2em; }
+        .pagination a { margin: 0 5px; text-decoration: none; }
+        .active { font-weight: bold; }
+        .tag { display: inline-block; margin-left: 1em; font-weight: bold; }
+        button.relevance { margin-left: 1em; }
+    </style>
+	
+	<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Inter:wght@400;600;700&display=swap">
+	<link rel="stylesheet" href="{{ url_for('static', filename='style.css') }}">
+
+</head>
+<body>
+<p><a href="{{ url_for('manage_assets') }}">→ Zarządzanie zasobami (assets)</a></p>
+
+<p><a href="{{ url_for('add_article') }}">→ Dodaj artykuł</a></p>
+
+<p><a href="{{url_for('add_note') }}?date={{ date}}">→ Dodaj notatkę</a></p>
+
+<p><a href="{{ url_for('notes') }}">→ Wszystkie notatki</a></p>
+
+<p><a href="{{ url_for('dashboard') }}">→ Wykresy</a></p>
+
+    <h1>Artykuły z dnia {{ date }}</h1>
+
+
+	<form method="GET">
+		<input type="text" name="q" value="{{ search_query }}" placeholder="Szukaj w tytułach">
+
+		<select name="relevance">
+			<option value="">-- istotność --</option>
+			<option value="1" {% if relevance_filter == "1" %}selected{% endif %}>Tak</option>
+			<option value="0" {% if relevance_filter == "0" %}selected{% endif %}>Nie</option>
+		</select>
+
+		<select name="asset_id">
+			<option value="">-- zasób --</option>
+			{% for asset in assets %}
+				<option value="{{ asset[0] }}" {% if asset_filter == asset[0]|string %}selected{% endif %}>
+					{{ asset[1] }}
+				</option>
+			{% endfor %}
+		</select>
+
+		<button type="submit">Filtruj</button>
+	</form>
+
+	<div class="article-list" style="margin-bottom:10px;">
+		{% for note in notes %}
+			<div class="article-item">
+				{{ note[2] }}<br/>
+				<a href="{{url_for('edit_note', id=note[0])}}">edytuj</a>
+			</div>
+		{% endfor %}
+	</div>
+	
+	<div class="article-list">
+    {% for article in articles %}
+        <div class="article-item">
+            <div class="article-title">{{ article[1] }}</div>
+            <div class="article-meta">
+                <span>Źródło: {{ article[2] }}</span>
+                <label>
+                    Istotny:
+                    <select class="relevance-select" data-article-id="{{ article[0] }}">
+                        <option value="1" {% if article[4] == 1 %}selected{% endif %}>Tak</option>
+                        <option value="0" {% if article[4] == 0 %}selected{% endif %}>Nie</option>
+                    </select>
+                </label>
+                <label>
+                    Zasób:
+                    <select class="asset-select" data-article-id="{{ article[0] }}">
+                        <option value="">--</option>
+                        {% for asset in assets %}
+                            <option value="{{ asset[0] }}" {% if asset[0]|int == article[5]|int %}selected{% endif %}>{{ asset[1] }}</option>
+                        {% endfor %}
+                    </select>
+                </label>
+                <label>
+                    Sentiment:
+                    <select class="sentiment-select" data-article-id="{{ article[0] }}">
+                        <option value="">--</option>
+                        {% for i in range(0, 11) %}
+                            <option value="{{ i }}" {% if article[6] is not none and i == article[6] %}selected{% endif %}>{{ i }}</option>
+                        {% endfor %}
+                    </select>
+                </label>
+            </div>
+			
+			{% if article[7] %}
+				<div style="padding-top:5px;">
+					<img src="{{ url_for('static', filename=article[7]) }}" alt="obraz" style="max-width:100%;">
+				</div>
+			{% endif %}
+        </div>
+    {% endfor %}
+</div>
+
+    <div class="pagination">
+        {% if page > 1 %}
+            <a href="{{ url_for('index', page=page-1, q=search_query, relevance=relevance_filter, asset_id=asset_filter) }}">Poprzednia</a>
+        {% endif %}
+
+        <span class="active">Strona {{ page }} z {{ total_pages }}</span>
+
+        {% if page < total_pages %}
+            <a href="{{ url_for('index', page=page+1, q=search_query, relevance=relevance_filter, asset_id=asset_filter) }}">Następna</a>
+        {% endif %}
+    </div>
+
+   <script>
+    document.querySelectorAll('.relevance-select').forEach(select => {
+        select.addEventListener('change', function () {
+            const articleId = this.dataset.articleId;
+            const relevanceScore = this.value;
+
+            fetch('/set_relevance', {
+                method: 'POST',
+                headers: {
+                    'Content-Type': 'application/json',
+                    'X-CSRFToken': getCSRFToken()
+                },
+                body: JSON.stringify({
+                    article_id: articleId,
+                    relevance_score: relevanceScore
+                })
+            });
+        });
+    });
+
+    document.querySelectorAll('.asset-select').forEach(select => {
+        select.addEventListener('change', function () {
+            const articleId = this.dataset.articleId;
+            const assetId = this.value;
+
+            fetch('/set_asset', {
+                method: 'POST',
+                headers: {
+                    'Content-Type': 'application/json',
+                    'X-CSRFToken': getCSRFToken()
+                },
+                body: JSON.stringify({
+                    article_id: articleId,
+                    asset_id: assetId
+                })
+            });
+        });
+    });
+
+    document.querySelectorAll('.sentiment-select').forEach(select => {
+        select.addEventListener('change', function () {
+            const articleId = this.dataset.articleId;
+            const sentiment = this.value;
+
+            fetch('/set_sentiment', {
+                method: 'POST',
+                headers: {
+                    'Content-Type': 'application/json',
+                    'X-CSRFToken': getCSRFToken()
+                },
+                body: JSON.stringify({
+                    article_id: articleId,
+                    sentiment: sentiment
+                })
+            });
+        });
+    });
+
+    // Funkcja do pobrania CSRF tokena (jeśli korzystasz z np. Flask-WTF)
+    function getCSRFToken() {
+        const csrfToken = document.querySelector('meta[name="csrf-token"]');
+        return csrfToken ? csrfToken.getAttribute('content') : '';
+    }
+</script>
+
+</body>
+</html>

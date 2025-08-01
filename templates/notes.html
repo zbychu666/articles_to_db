@@ -1,0 +1,38 @@
+<!DOCTYPE html>
+<html lang="pl">
+<head>
+    <meta charset="UTF-8">
+    <title>Notatki</title>
+    <style>
+        body { font-family: sans-serif; margin: 2em; }
+        .note { border: 1px solid #ccc; padding: 1em; margin-bottom: 1em; }
+        .pagination a { margin: 0 5px; text-decoration: none; }
+        .pagination strong { margin: 0 5px; }
+        form { display: inline; }
+    </style>
+</head>
+<body>
+    <h1>Notatki</h1>
+
+	{% for note in notes %}
+	<div class="note">
+		<p>{{ note[1] }}</p>
+		<small>Data: {{ note[2] }}</small><br>
+		<a href="{{ url_for('edit_note', id=note[0]) }}">Edytuj</a>
+		<form action="{{ url_for('delete_note', id=note[0]) }}" method="post" onsubmit="return confirm('Na pewno usunąć?');">
+			<button type="submit">Usuń</button>
+		</form>
+	</div>
+	{% endfor %}
+
+	<div class="pagination">
+		{% if page > 1 %}
+			<a href="{{ url_for('notes', page=page-1) }}">« Poprzednia</a>
+		{% endif %}
+		<strong>Strona {{ page }} z {{ total_pages }}</strong>
+		{% if page < total_pages %}
+			<a href="{{ url_for('notes', page=page+1) }}">Następna »</a>
+		{% endif %}
+	</div>
+</body>
+</html>
